@@ -3,3 +3,4 @@ __pycache__/
 .env
 PROJECT_REQUIREMENTS.md
 TUTOR_RULES.md
+practice.py
