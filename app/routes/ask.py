@@ -2,7 +2,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request
 from app.config import settings
 from app.schemas import AskRequest, AskResponse
-from app.providers.gemini import ask_gemini
+from app.services.gateway import ask_with_retry
 
 router = APIRouter()
 logger = logging.getLogger("gateway")
@@ -17,7 +17,7 @@ def ask_llm(request: AskRequest, http_request: Request):
     http_request.state.model = settings.gemini_model
 
     try:
-        model_answer = ask_gemini(request.prompt)
+        model_answer = ask_with_retry(request.prompt)
 
         if model_answer is None:
             raise ValueError("Empty response from Gemini")
