@@ -2,7 +2,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request
 from app.config import settings
 from app.schemas import AskRequest, AskResponse
-from app.services.gateway import ask_with_retry
+from app.services.gateway import ask_with_fallback
 
 router = APIRouter()
 logger = logging.getLogger("gateway")
@@ -14,17 +14,16 @@ def check_health():
 @router.post("/ask", response_model = AskResponse)
 def ask_llm(request: AskRequest, http_request: Request):
 
-    http_request.state.model = settings.gemini_model
-
     try:
-        model_answer = ask_with_retry(request.prompt)
+        model_answer, model_used = ask_with_fallback(request.prompt)
+        http_request.state.model = model_used
 
         if model_answer is None:
             raise ValueError("Empty response from Gemini")
 
         return {
             "answer": model_answer,
-            "model": settings.gemini_model
+            "model": model_used
         }
     except Exception as e:
         request_id = getattr(http_request.state, "request_id", "unknown")

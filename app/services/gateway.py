@@ -1,7 +1,9 @@
 import time
 import httpx
 import logging
-from app.providers.gemini import ask_gemini
+from app.providers.base import BaseLLMProvider
+from app.providers.gemini import GeminiProvider
+from app.providers.groq import GroqProvider
 
 logger = logging.getLogger(__name__)
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
@@ -15,11 +17,11 @@ def is_retryable_error(exc: Exception)-> bool:
 
     return isinstance(exc, (TimeoutError, ConnectionError, httpx.TransportError))
 
-def ask_with_retry(request: str, max_attempts=3):
+def ask_with_retry(prompt: str, providers: list[BaseLLMProvider], max_attempts=3):
     
     for attempt in range(max_attempts):
         try:
-            return ask_gemini(request)
+            return providers.generate(prompt)
         except Exception as exc:
             if not is_retryable_error(exc) or attempt == max_attempts - 1:
                 raise
@@ -31,3 +33,17 @@ def ask_with_retry(request: str, max_attempts=3):
                 f"rety in {delay}s. Error{exc}"
             )
             time.sleep(delay)
+
+def ask_with_fallback(prompt: str, providers: list[BaseLLMProvider] | None = None)-> tuple[str, str]:
+    if providers is None:
+        providers = [GeminiProvider(), GroqProvider()]
+
+    for provider in providers:
+        try:
+            answer = ask_with_retry(prompt, provider)
+            return answer, provider.name()
+        except Exception as exc:
+            last_error = exc
+            logger.warning(f"{provider.name()} failed, trying next...")
+
+    raise last_error

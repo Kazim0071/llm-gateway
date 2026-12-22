@@ -1,7 +1,7 @@
-import os
 from google import genai
 from google.genai import types
 from app.config import settings
+from app.providers.base import BaseLLMProvider
 
 client = genai.Client(
     api_key=settings.gemini_api_key,
@@ -10,12 +10,19 @@ client = genai.Client(
     )
 )
 
-def ask_gemini(prompt: str)-> str:
-    """Take the respose from the user then call the model and return the response."""
 
-    response = client.models.generate_content(
-        model=settings.gemini_model,
-        contents=prompt
-    )
+class GeminiProvider(BaseLLMProvider):
 
-    return response.text
+    def __init__(self, model_name: str = settings.gemini_model):
+        self.model_name = model_name
+
+    def name(self)-> str:
+        return self.model_name
+
+    def generate(self, prompt:str)-> str:
+        response = client.models.generate_content(
+            model=self.model_name,
+            contents=prompt
+        )
+
+        return response.text
