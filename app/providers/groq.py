@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from groq import Groq
 from app.config import settings
 from app.providers.base import BaseLLMProvider
@@ -27,3 +28,21 @@ class GroqProvider(BaseLLMProvider):
         )
 
         return response.choices[0].message.content
+
+    def generate_stream(self, prompt: str)-> Iterator[str]:
+
+        response = client.chat.completions.create(
+            model=self.model_name,
+            messages=[
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            stream=True
+        )
+
+        for chunk in response:
+            content = chunk.choices[0].delta.content
+            if content:
+                yield content

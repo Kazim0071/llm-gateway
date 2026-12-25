@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 import time
 import httpx
 import logging
@@ -53,3 +54,29 @@ def ask_with_fallback(prompt: str, providers: list[BaseLLMProvider] | None = Non
             logger.warning(f"{provider.name()} failed, trying next...")
 
     raise last_error
+
+def ask_stream_with_fallback(prompt: str, providers: list[BaseLLMProvider] | None = None)-> Iterator[str]:
+    if providers is None:
+        providers = [GeminiProvider(), GroqProvider()]
+
+    last_error: Exception | None = None
+
+    
+    for provider in providers:
+        yield_any = False
+        try:
+            for piece in provider.generate_stream(prompt):
+                yield_any = True
+                yield piece
+            return 
+
+        except Exception as exc:
+            if yield_any:
+                raise 
+    
+            last_error = exc
+            logger.warning(f"{provider.name()} stream failed, trying next...")
+                
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("No providers available")

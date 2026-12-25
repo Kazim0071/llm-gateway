@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from google import genai
 from google.genai import types
 from app.config import settings
@@ -26,3 +27,13 @@ class GeminiProvider(BaseLLMProvider):
         )
 
         return response.text
+
+    def generate_stream(self, prompt: str)-> Iterator[str]:
+        response = client.models.generate_content_stream(
+            model=self.model_name,
+            contents=prompt
+        )
+
+        for chunk in response:
+            if chunk.text:
+                yield chunk.text
