@@ -4,6 +4,7 @@ import logging
 from app.providers.base import BaseLLMProvider
 from app.providers.gemini import GeminiProvider
 from app.providers.groq import GroqProvider
+from app.services.cache import get_from_cache, save_to_cache
 
 logger = logging.getLogger(__name__)
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
@@ -38,9 +39,14 @@ def ask_with_fallback(prompt: str, providers: list[BaseLLMProvider] | None = Non
     if providers is None:
         providers = [GeminiProvider(), GroqProvider()]
 
+    cache = get_from_cache(prompt)
+    if cache is not None:
+        return cache
+
     for provider in providers:
         try:
             answer = ask_with_retry(prompt, provider)
+            save_to_cache(prompt, answer, provider.name())
             return answer, provider.name()
         except Exception as exc:
             last_error = exc
